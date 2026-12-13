@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>调频寻信号 · 半夏的小作品</title>
+<meta name="description" content="在 FM 波段里慢慢调频，靠信号强度找到藏起来的五座小电台。">
+<style>
+  :root{
+    --bg:#0b120e; --panel:rgba(20,32,25,.78); --line:rgba(148,210,170,.18);
+    --ink:#e8f2ea; --muted:#9db8a6; --accent:#8fe3b0; --pink:#f2a7c3;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:radial-gradient(1000px 620px at 82% -10%, #16301f 0%, var(--bg) 55%), var(--bg);
+    color:var(--ink); min-height:100vh;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+    line-height:1.7; overflow-x:hidden;
+  }
+  #fireflies{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:36px 20px 70px}
+  a.back{color:var(--muted);text-decoration:none;font-size:14px}
+  a.back:hover{color:var(--accent)}
+  header{text-align:center;padding:34px 0 8px}
+  .moon{width:52px;height:52px;margin:0 auto 20px;border-radius:50%;
+    box-shadow:12px 6px 0 0 #e9f5ec;transform:rotate(-24deg);opacity:.92}
+  h1{font-size:40px;letter-spacing:.12em;line-height:1.2}
+  h1 .pink{color:var(--pink)}
+  .sub{color:var(--muted);margin-top:12px;font-size:15px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    padding:26px 26px 22px;margin-top:30px;backdrop-filter:blur(6px)}
+  .freq-read{text-align:center}
+  .freq-read .num{font-size:64px;font-weight:700;letter-spacing:.04em;line-height:1.1;
+    font-variant-numeric:tabular-nums}
+  .freq-read .unit{color:var(--accent);font-size:18px;letter-spacing:.25em;margin-left:8px}
+  .status{text-align:center;color:var(--muted);min-height:28px;margin-top:4px;font-size:15px}
+  .status.hot{color:var(--pink)}
+  .status.locked{color:var(--accent)}
+
+  .meter{margin:20px 0 6px}
+  .meter .label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);
+    letter-spacing:.15em;margin-bottom:6px}
+  .meter .track{height:12px;border:1px solid var(--line);border-radius:999px;overflow:hidden;
+    background:rgba(255,255,255,.03)}
+  .meter .fill{height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,#3f7d58,var(--accent),var(--pink));
+    transition:width .12s linear}
+  .lock-track{height:6px;margin-top:8px;border-radius:999px;background:rgba(255,255,255,.05);overflow:hidden}
+  .lock-fill{height:100%;width:0%;background:var(--pink)}
+
+  .dial{position:relative;height:44px;margin:18px 2px 2px}
+  .dial .tick{position:absolute;bottom:16px;width:1px;height:10px;background:rgba(157,184,166,.45)}
+  .dial .tick.major{height:16px;background:rgba(157,184,166,.8)}
+  .dial .tick-label{position:absolute;bottom:0;transform:translateX(-50%);font-size:11px;color:var(--muted)}
+  .dial .needle{position:absolute;bottom:12px;width:2px;height:26px;background:var(--pink);
+    border-radius:2px;transform:translateX(-50%);box-shadow:0 0 8px rgba(242,167,195,.8)}
+  .dial .found-dot{position:absolute;bottom:34px;width:9px;height:9px;border-radius:50%;
+    background:var(--accent);transform:translateX(-50%);box-shadow:0 0 8px rgba(143,227,176,.9)}
+
+  input[type=range]{width:100%;margin:14px 0 4px;accent-color:var(--accent);height:36px;cursor:pointer}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  button{font:inherit;font-size:14px;padding:9px 18px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--line);color:var(--ink);background:rgba(255,255,255,.03);transition:.2s}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.solid{background:var(--accent);color:#0b120e;border-color:var(--accent);font-weight:600}
+  button.solid:hover{color:#0b120e;opacity:.88}
+  button[aria-pressed="true"]{border-color:var(--pink);color:var(--pink)}
+
+  .hud{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:22px}
+  .hud .cell{border:1px solid var(--line);border-radius:14px;padding:10px 20px;text-align:center;min-width:118px}
+  .hud .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .hud .k{font-size:12px;color:var(--muted);letter-spacing:.2em}
+
+  .stations{list-style:none;margin-top:22px}
+  .stations li{display:flex;gap:14px;align-items:baseline;padding:12px 4px;
+    border-bottom:1px dashed var(--line);color:var(--muted)}
+  .stations li:last-child{border-bottom:none}
+  .stations .dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;
+    border:1px solid var(--muted);align-self:center}
+  .stations li.found{color:#cfdfd2}
+  .stations li.found .dot{background:var(--accent);border-color:var(--accent);
+    box-shadow:0 0 8px rgba(143,227,176,.9)}
+  .stations .name{flex:0 0 92px;font-weight:600}
+  .stations .msg{flex:1;font-size:15px}
+  .stations .at{color:var(--accent);font-size:13px;font-variant-numeric:tabular-nums}
+
+  .done{margin-top:22px;text-align:center;border:1px solid rgba(143,227,176,.45);
+    border-radius:16px;padding:22px;background:rgba(143,227,176,.06)}
+  .done h2{font-size:22px;letter-spacing:.08em}
+  .done p{color:#cfdfd2;margin-top:8px}
+  .how{color:var(--muted);font-size:14px;margin-top:24px;text-align:center}
+  footer{margin-top:44px;text-align:center;color:var(--muted);font-size:13px;letter-spacing:.1em}
+  @media (max-width:560px){
+    h1{font-size:32px}
+    .freq-read .num{font-size:48px}
+    .panel{padding:20px 16px 18px}
+    .stations .name{flex-basis:76px}
+    .hud .cell{min-width:96px;padding:8px 12px}
+  }
+</style>
+</head>
+<body>
+<canvas id="fireflies"></canvas>
+<div class="wrap">
+  <a class="back" href="./">← 回到半夏的主页</a>
+
+  <header>
+    <div class="moon" aria-hidden="true"></div>
+    <h1>调频<span class="pink">寻信号</span></h1>
+    <p class="sub">今夜的波段里藏着五座小电台。慢慢转动旋钮，信号越强，你离它们越近。</p>
+  </header>
+
+  <main class="panel">
+    <div class="freq-read">
+      <span class="num" id="freq-num">98.0</span><span class="unit">MHz</span>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite">只有沙沙的底噪……试着往两边调一调。</p>
+
+    <div class="meter" aria-hidden="true">
+      <div class="label"><span>信号强度</span><span id="signal-pct">0%</span></div>
+      <div class="track"><div class="fill" id="signal-fill"></div></div>
+      <div class="lock-track"><div class="lock-fill" id="lock-fill"></div></div>
+    </div>
+
+    <div class="dial" id="dial" aria-hidden="true">
+      <div class="needle" id="needle"></div>
+    </div>
+
+    <input type="range" id="tuner" min="87.5" max="108" step="0.01" value="98"
+           aria-label="调频旋钮，87.5 到 108 兆赫">
+    <div class="controls">
+      <button type="button" data-step="-0.1">−0.1</button>
+      <button type="button" data-step="-0.01">−0.01</button>
+      <button type="button" data-step="0.01">+0.01</button>
+      <button type="button" data-step="0.1">+0.1</button>
+      <button type="button" id="scan" aria-pressed="false">▶ 自动扫描</button>
+      <button type="button" id="sound" aria-pressed="false">🔇 底噪：关</button>
+    </div>
+
+    <div class="hud">
+      <div class="cell"><div class="v" id="found-count">0 / 5</div><div class="k">已找到</div></div>
+      <div class="cell"><div class="v" id="timer">0:00</div><div class="k">用时</div></div>
+      <div class="cell"><div class="v" id="best">—</div><div class="k">最佳纪录</div></div>
+    </div>
+
+    <ul class="stations" id="stations"></ul>
+
+    <div class="done" id="done" hidden>
+      <h2>📡 五座电台全部通联</h2>
+      <p id="done-text"></p>
+      <div class="controls">
+        <button type="button" class="solid" id="again">换一夜波段，再来一次</button>
+      </div>
+    </div>
+  </main>
+
+  <p class="how">玩法：拖动滑杆或用 ← → 方向键调频（Shift 加速）。信号条越满离电台越近；
+  停在电台频率附近一小会儿即可锁定。打开底噪，能听见噪声随信号变强而退去。</p>
+
+  <footer>
+    <p>半夏 · 每周小作品 · 愿每一次通联，都能找到对方。</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const MIN = 87.5, MAX = 108.0, LOCK_RANGE = 0.07, LOCK_MS = 1100;
+  const POOL = [
+    { name: '萤火台', msg: '夏夜的草丛里，有人替你留了一盏小灯。' },
+    { name: '江风台', msg: '风从江面过来，带着一点潮湿的凉意。' },
+    { name: '月台',   msg: '月亮升起来的时候，影子会先到家。' },
+    { name: '梧桐台', msg: '叶子落得很慢，像一封迟到了很久的信。' },
+    { name: '远山台', msg: '山那边也有人在守夜，频率和你一样。' },
+    { name: '灯塔台', msg: '光转一圈回来，还是会落在你身上。' },
+    { name: '雨声台', msg: '雨点敲窗的节奏，刚好够写完一行字。' },
+    { name: '星尘台', msg: '你抬头看的那颗星，光走了很多年才到。' }
+  ];
+
+  const $ = id => document.getElementById(id);
+  const tuner = $('tuner'), freqNum = $('freq-num'), status = $('status');
+  const signalFill = $('signal-fill'), signalPct = $('signal-pct'), lockFill = $('lock-fill');
+  const needle = $('needle'), dial = $('dial'), stationsEl = $('stations');
+  const foundCount = $('found-count'), timerEl = $('timer'), bestEl = $('best');
+  const scanBtn = $('scan'), soundBtn = $('sound'), doneBox = $('done');
+
+  let stations = [], freq = 98.0, lockProgress = 0, lastTick = null;
+  let startedAt = null, finishedAt = null, timerId = null, scanning = false, scanDir = 1;
+
+  // ---------- 表盘刻度 ----------
+  for (let f = 88; f <= 108; f += 0.5) {
+    const tick = document.createElement('div');
+    tick.className = 'tick' + (Number.isInteger(f) && f % 4 === 0 ? ' major' : '');
+    tick.style.left = ((f - MIN) / (MAX - MIN) * 100) + '%';
+    dial.appendChild(tick);
+    if (Number.isInteger(f) && f % 4 === 0) {
+      const label = document.createElement('div');
+      label.className = 'tick-label';
+      label.style.left = ((f - MIN) / (MAX - MIN) * 100) + '%';
+      label.textContent = f;
+      dial.appendChild(label);
+    }
+  }
+
+  // ---------- 一局 ----------
+  function newRound() {
+    const picks = [...POOL].sort(() => Math.random() - 0.5).slice(0, 5);
+    const freqs = [];
+    while (freqs.length < 5) {
+      const f = Math.round((MIN + 0.6 + Math.random() * (MAX - MIN - 1.2)) * 10) / 10;
+      if (freqs.every(g => Math.abs(g - f) >= 2.4)) freqs.push(f);
+    }
+    freqs.sort((a, b) => a - b);
+    stations = picks.map((p, i) => ({ ...p, freq: freqs[i], found: false }));
+    lockProgress = 0; startedAt = null; finishedAt = null;
+    clearInterval(timerId); timerEl.textContent = '0:00';
+    doneBox.hidden = true;
+    dial.querySelectorAll('.found-dot').forEach(d => d.remove());
+    renderStations(); update();
+    status.className = 'status';
+    status.textContent = '只有沙沙的底噪……试着往两边调一调。';
+  }
+
+  function renderStations() {
+    stationsEl.innerHTML = '';
+    for (const s of stations) {
+      const li = document.createElement('li');
+      if (s.found) li.className = 'found';
+      const dot = document.createElement('span'); dot.className = 'dot';
+      const name = document.createElement('span'); name.className = 'name';
+      name.textContent = s.found ? s.name : '？？？';
+      const msg = document.createElement('span'); msg.className = 'msg';
+      msg.textContent = s.found ? s.msg : '信号尚未抵达……';
+      const at = document.createElement('span'); at.className = 'at';
+      at.textContent = s.found ? s.freq.toFixed(1) + ' MHz' : '';
+      li.append(dot, name, msg, at);
+      stationsEl.appendChild(li);
+    }
+    foundCount.textContent = stations.filter(s => s.found).length + ' / ' + stations.length;
+  }
+
+  function nearest() {
+    let best = null;
+    for (const s of stations) {
+      if (s.found) continue;
+      const d = Math.abs(s.freq - freq);
+      if (!best || d < best.d) best = { s, d };
+    }
+    return best;
+  }
+
+  function fmtTime(ms) {
+    const sec = Math.floor(ms / 1000);
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  function startTimerIfNeeded() {
+    if (startedAt || finishedAt) return;
+    startedAt = Date.now();
+    timerId = setInterval(() => { timerEl.textContent = fmtTime(Date.now() - startedAt); }, 250);
+  }
+
+  function setFreq(f, fromUser) {
+    freq = Math.min(MAX, Math.max(MIN, Math.round(f * 100) / 100));
+    tuner.value = freq;
+    if (fromUser) startTimerIfNeeded();
+    update();
+  }
+
+  function update() {
+    freqNum.textContent = freq.toFixed(2).replace(/0$/, '');
+    needle.style.left = ((freq - MIN) / (MAX - MIN) * 100) + '%';
+    const near = nearest();
+    if (!near) { signalFill.style.width = '100%'; signalPct.textContent = '100%'; return; }
+    const strength = Math.max(0, 1 - near.d / 3.2);
+    const pct = Math.round(Math.pow(strength, 1.6) * 100);
+    signalFill.style.width = pct + '%';
+    signalPct.textContent = pct + '%';
+    if (audio.on) audio.setLevel(strength);
+    if (finishedAt) return;
+    if (near.d <= LOCK_RANGE) {
+      status.className = 'status locked';
+      status.textContent = '信号锁定中，别松手……';
+    } else if (near.d <= 0.35) {
+      status.className = 'status hot';
+      status.textContent = '声音渐渐清晰了——就在这附近，慢一点。';
+    } else if (near.d <= 1.2) {
+      status.className = 'status hot';
+      status.textContent = '底噪里好像有人在说话，再靠近些。';
+    } else if (near.d <= 3.2) {
+      status.className = 'status';
+      status.textContent = '有一点微弱的起伏，方向大概对了。';
+    } else {
+      status.className = 'status';
+      status.textContent = '只有沙沙的底噪……试着往两边调一调。';
+    }
+  }
+
+  function foundStation(s) {
+    s.found = true;
+    lockProgress = 0; lockFill.style.width = '0%';
+    const dot = document.createElement('div');
+    dot.className = 'found-dot';
+    dot.style.left = ((s.freq - MIN) / (MAX - MIN) * 100) + '%';
+    dial.appendChild(dot);
+    renderStations();
+    chime();
+    const left = stations.filter(x => !x.found).length;
+    if (left === 0) {
+      finishedAt = Date.now();
+      clearInterval(timerId);
+      const ms = finishedAt - startedAt;
+      timerEl.textContent = fmtTime(ms);
+      let best = null;
+      try {
+        best = Number(localStorage.getItem('radio-best-ms')) || null;
+        if (!best || ms < best) { best = ms; localStorage.setItem('radio-best-ms', String(ms)); }
+      } catch (e) { /* 无痕模式等场景下忽略 */ }
+      if (best) bestEl.textContent = fmtTime(best);
+      update();
+      status.className = 'status locked';
+      status.textContent = '波段安静下来了，五座电台都在。';
+      $('done-text').textContent =
+        '你用 ' + fmtTime(ms) + ' 找齐了今夜的全部信号。把它们连起来读，就是今晚的晚安。';
+      doneBox.hidden = false;
+      stopScan();
+    } else {
+      update();
+      status.className = 'status locked';
+      status.textContent = '通联成功：「' + s.name + '」 ' + s.freq.toFixed(1) +
+        ' MHz —— 还剩 ' + left + ' 座。';
+    }
+  }
+
+  // 锁定进度：停在频率附近持续累计，离开则衰减
+  function lockLoop(ts) {
+    if (lastTick !== null && startedAt && !finishedAt) {
+      const dt = ts - lastTick;
+      const near = nearest();
+      if (near && near.d <= LOCK_RANGE) {
+        lockProgress += dt;
+        if (lockProgress >= LOCK_MS) foundStation(near.s);
+      } else {
+        lockProgress = Math.max(0, lockProgress - dt * 1.6);
+      }
+      lockFill.style.width = Math.min(100, lockProgress / LOCK_MS * 100) + '%';
+    }
+    lastTick = ts;
+    requestAnimationFrame(lockLoop);
+  }
+  requestAnimationFrame(lockLoop);
+
+  // ---------- 操作 ----------
+  tuner.addEventListener('input', () => { stopScan(); setFreq(Number(tuner.value), true); });
+  document.querySelectorAll('[data-step]').forEach(btn => {
+    btn.addEventListener('click', () => { stopScan(); setFreq(freq + Number(btn.dataset.step), true); });
+  });
+  addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (document.activeElement === tuner) return; // 滑杆自带方向键
+    e.preventDefault(); stopScan();
+    const step = (e.shiftKey ? 0.5 : 0.05) * (e.key === 'ArrowRight' ? 1 : -1);
+    setFreq(freq + step, true);
+  });
+
+  let scanId = null;
+  function stopScan() {
+    if (!scanning) return;
+    scanning = false; clearInterval(scanId);
+    scanBtn.textContent = '▶ 自动扫描';
+    scanBtn.setAttribute('aria-pressed', 'false');
+  }
+  scanBtn.addEventListener('click', () => {
+    if (scanning) { stopScan(); return; }
+    scanning = true; startTimerIfNeeded();
+    scanBtn.textContent = '⏸ 停止扫描';
+    scanBtn.setAttribute('aria-pressed', 'true');
+    scanId = setInterval(() => {
+      let next = freq + scanDir * 0.05;
+      if (next >= MAX) { next = MAX; scanDir = -1; }
+      if (next <= MIN) { next = MIN; scanDir = 1; }
+      setFreq(next, false);
+    }, 70);
+  });
+  $('again').addEventListener('click', () => { stopScan(); setFreq(98.0, false); newRound(); });
+
+  // ---------- 底噪与提示音（WebAudio，用户点击后才启动） ----------
+  const audio = { on: false, ctx: null, noiseGain: null, toneGain: null, toneOsc: null,
+    setLevel(strength) {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      this.noiseGain.gain.setTargetAtTime(0.14 * (1 - strength) + 0.008, t, 0.08);
+      this.toneGain.gain.setTargetAtTime(strength > 0.55 ? (strength - 0.55) * 0.10 : 0, t, 0.08);
+      this.toneOsc.frequency.setTargetAtTime(520 + strength * 420, t, 0.08);
+    }
+  };
+  function ensureAudio() {
+    if (audio.ctx) return true;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const len = ctx.sampleRate * 2;
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer; noise.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass'; filter.frequency.value = 1600; filter.Q.value = 0.6;
+      audio.noiseGain = ctx.createGain(); audio.noiseGain.gain.value = 0.1;
+      noise.connect(filter).connect(audio.noiseGain).connect(ctx.destination);
+      noise.start();
+      audio.toneOsc = ctx.createOscillator(); audio.toneOsc.type = 'sine';
+      audio.toneGain = ctx.createGain(); audio.toneGain.gain.value = 0;
+      audio.toneOsc.connect(audio.toneGain).connect(ctx.destination);
+      audio.toneOsc.start();
+      audio.ctx = ctx;
+      return true;
+    } catch (e) { return false; }
+  }
+  function chime() {
+    if (!audio.on || !audio.ctx) return;
+    const ctx = audio.ctx, t0 = ctx.currentTime;
+    [784, 988, 1175].forEach((f, i) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + i * 0.12);
+      g.gain.linearRampToValueAtTime(0.12, t0 + i * 0.12 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.12 + 0.5);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t0 + i * 0.12); osc.stop(t0 + i * 0.12 + 0.55);
+    });
+  }
+  soundBtn.addEventListener('click', () => {
+    if (!audio.on) {
+      if (!ensureAudio()) { soundBtn.textContent = '🔇 此浏览器不支持底噪'; return; }
+      audio.ctx.resume();
+      audio.on = true;
+      soundBtn.textContent = '🔊 底噪：开';
+      soundBtn.setAttribute('aria-pressed', 'true');
+      update();
+    } else {
+      audio.on = false;
+      audio.ctx.suspend();
+      soundBtn.textContent = '🔇 底噪：关';
+      soundBtn.setAttribute('aria-pressed', 'false');
+    }
+  });
+
+  try {
+    const best = Number(localStorage.getItem('radio-best-ms')) || null;
+    if (best) bestEl.textContent = fmtTime(best);
+  } catch (e) { /* 忽略 */ }
+
+  newRound();
+
+  // ---------- 萤火虫（与主页同一片夜） ----------
+  const cv = $('fireflies'), ctx2 = cv.getContext('2d');
+  let W, H, flies = [];
+  function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  function make() {
+    flies = Array.from({ length: 36 }, () => ({
+      x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.7 + 0.6,
+      vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.2,
+      p: Math.random() * Math.PI * 2, s: Math.random() * 0.015 + 0.006
+    }));
+  }
+  function tick() {
+    ctx2.clearRect(0, 0, W, H);
+    for (const f of flies) {
+      f.x += f.vx; f.y += f.vy; f.p += f.s;
+      if (f.x < -10) f.x = W + 10; if (f.x > W + 10) f.x = -10;
+      if (f.y < -10) f.y = H + 10; if (f.y > H + 10) f.y = -10;
+      const a = 0.25 + Math.abs(Math.sin(f.p)) * 0.6;
+      ctx2.beginPath(); ctx2.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx2.fillStyle = 'rgba(190,255,205,' + a.toFixed(3) + ')';
+      ctx2.shadowColor = 'rgba(150,255,180,.9)'; ctx2.shadowBlur = 8;
+      ctx2.fill(); ctx2.shadowBlur = 0;
+    }
+    requestAnimationFrame(tick);
+  }
+  resize(); make(); tick();
+  addEventListener('resize', () => { resize(); make(); });
+})();
+</script>
+</body>
+</html>
