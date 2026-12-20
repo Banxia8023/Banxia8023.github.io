@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>摩斯小电台 · 半夏</title>
+<meta name="description" content="把字母变成滴答声：摩斯电码编码、解码、播放与听辨练习。">
+<style>
+  :root{
+    --bg:#0b120e; --panel:rgba(20,32,25,.78); --line:rgba(148,210,170,.18);
+    --ink:#e8f2ea; --muted:#9db8a6; --accent:#8fe3b0; --pink:#f2a7c3;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:radial-gradient(1100px 650px at 80% -10%, #16301f 0%, var(--bg) 55%), var(--bg);
+    color:var(--ink); min-height:100vh;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+    line-height:1.7; overflow-x:hidden;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px 72px}
+  header{padding:64px 0 10px;text-align:center}
+  .key-light{
+    width:18px;height:18px;margin:0 auto 20px;border-radius:50%;
+    background:#274233;border:1px solid var(--line);transition:.08s;
+  }
+  .key-light.on{background:var(--accent);box-shadow:0 0 26px 6px rgba(143,227,176,.55)}
+  h1{font-size:46px;letter-spacing:.12em;line-height:1.2}
+  h1 .pink{color:var(--pink)}
+  .sub{color:var(--muted);margin-top:12px}
+  .back{display:inline-block;margin-top:18px;color:var(--accent);text-decoration:none;font-size:14px}
+  .back:hover{text-decoration:underline}
+  section{margin-top:40px}
+  .sec-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .sec-head .no{font-size:12px;color:var(--accent);letter-spacing:.3em}
+  .sec-head h2{font-size:23px;letter-spacing:.08em}
+  .sec-head .rule{flex:1;height:1px;background:var(--line)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
+  textarea,input[type="text"]{
+    width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--ink);font:inherit;resize:vertical;
+  }
+  textarea:focus,input:focus{outline:2px solid rgba(143,227,176,.5);outline-offset:1px}
+  .output{
+    min-height:64px;margin-top:16px;padding:14px;border-radius:12px;
+    background:rgba(0,0,0,.28);border:1px dashed var(--line);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:19px;letter-spacing:.12em;word-break:break-all;white-space:pre-wrap;
+  }
+  .output.small{font-size:17px;letter-spacing:.06em}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+  .btn{
+    padding:9px 20px;border-radius:999px;border:1px solid var(--line);cursor:pointer;
+    background:rgba(255,255,255,.03);color:var(--ink);font:inherit;font-size:14px;transition:.2s;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.solid{background:var(--accent);color:#0b120e;border-color:var(--accent);font-weight:600}
+  .btn.solid:hover{color:#0b120e;opacity:.88}
+  .btn:disabled{opacity:.45;cursor:default}
+  .hint{color:var(--muted);font-size:13px;margin-top:12px}
+  .speed{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+  input[type="range"]{accent-color:var(--accent)}
+  .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-top:18px}
+  .choice{font-size:24px;padding:16px 8px;border-radius:14px}
+  .choice.right{border-color:var(--accent);color:var(--accent)}
+  .choice.wrong{border-color:var(--pink);color:var(--pink)}
+  .score{color:var(--muted);font-size:14px}
+  .score b{color:var(--accent);font-weight:600}
+  #practice-code{font-size:34px;text-align:center;min-height:56px;letter-spacing:.25em}
+  #practice-msg{min-height:28px;text-align:center;color:var(--pink)}
+  footer{margin-top:64px;text-align:center;color:var(--muted);font-size:13px;letter-spacing:.08em}
+  @media (max-width:560px){
+    h1{font-size:36px}
+    header{padding-top:48px}
+    .card{padding:18px}
+    .output{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="key-light" id="key-light" aria-hidden="true"></div>
+    <h1>摩斯<span class="pink">小电台</span></h1>
+    <p class="sub">把一句话敲成滴与答，再听它从夜里传回来。</p>
+    <a class="back" href="./index.html">← 回到半夏的主页</a>
+  </header>
+
+  <section>
+    <div class="sec-head"><span class="no">01</span><h2>发报</h2><div class="rule"></div></div>
+    <div class="card">
+      <label for="encode-input">输入英文、数字或常用标点</label>
+      <textarea id="encode-input" rows="3" maxlength="300">HELLO NIGHT</textarea>
+      <div class="output" id="encode-output" aria-live="polite"></div>
+      <div class="row">
+        <button class="btn solid" id="play-btn" type="button">▶ 播放滴答声</button>
+        <button class="btn" id="stop-btn" type="button" disabled>停止</button>
+        <button class="btn" id="copy-btn" type="button">复制电码</button>
+        <span class="speed">
+          <label for="speed" style="margin:0">速度</label>
+          <input type="range" id="speed" min="5" max="25" value="12">
+          <span id="speed-label">12 WPM</span>
+        </span>
+      </div>
+      <p class="hint">字母之间空一格，单词之间用「/」隔开。没有对应电码的字符会被标成「?」。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">02</span><h2>收报</h2><div class="rule"></div></div>
+    <div class="card">
+      <label for="decode-input">粘贴电码（点、划、空格，单词间用 /）</label>
+      <textarea id="decode-input" rows="3" maxlength="1200">.... . .-.. .-.. --- / -. .. --. .... -</textarea>
+      <div class="output small" id="decode-output" aria-live="polite"></div>
+      <p class="hint">认不出的组合会显示为「�」，方便你回头检查是哪一组敲错了。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">03</span><h2>听辨练习</h2><div class="rule"></div></div>
+    <div class="card">
+      <p class="score" id="score">答对 <b>0</b> / 0 · 连对 <b>0</b> · 最佳连对 <b>0</b></p>
+      <div class="output" id="practice-code">· − ·</div>
+      <p id="practice-msg" role="status">点「出一题」，听一听（也可以看），猜猜是哪个字符。</p>
+      <div class="choices" id="choices"></div>
+      <div class="row">
+        <button class="btn solid" id="new-question" type="button">出一题</button>
+        <button class="btn" id="replay" type="button" disabled>再听一次</button>
+        <button class="btn" id="toggle-code" type="button" aria-pressed="true">隐藏电码</button>
+      </div>
+      <p class="hint">练习范围是 A–Z 与 0–9。先看电码认形状，熟了就把它藏起来只靠耳朵。</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>半夏的每周小作品 · 第二件</p>
+    <p>滴是短，答是长；停顿也是语言的一部分。</p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+const MORSE = {
+  A:'.-', B:'-...', C:'-.-.', D:'-..', E:'.', F:'..-.', G:'--.', H:'....',
+  I:'..', J:'.---', K:'-.-', L:'.-..', M:'--', N:'-.', O:'---', P:'.--.',
+  Q:'--.-', R:'.-.', S:'...', T:'-', U:'..-', V:'...-', W:'.--', X:'-..-',
+  Y:'-.--', Z:'--..',
+  '0':'-----', '1':'.----', '2':'..---', '3':'...--', '4':'....-',
+  '5':'.....', '6':'-....', '7':'--...', '8':'---..', '9':'----.',
+  '.':'.-.-.-', ',':'--..--', '?':'..--..', "'":'.----.', '!':'-.-.--',
+  '/':'-..-.', '(':'-.--.', ')':'-.--.-', '&':'.-...', ':':'---...',
+  ';':'-.-.-.', '=':'-...-', '+':'.-.-.', '-':'-....-', '_':'..--.-',
+  '"':'.-..-.', '$':'...-..-', '@':'.--.-.'
+};
+const REVERSE = {};
+for (const ch of Object.keys(MORSE)) REVERSE[MORSE[ch]] = ch;
+
+function encode(text) {
+  return text.toUpperCase().trim().split(/\s+/).filter(Boolean).map(word =>
+    [...word].map(ch => MORSE[ch] || '?').join(' ')
+  ).join(' / ');
+}
+function decode(code) {
+  const cleaned = code.trim().replace(/[·•]/g, '.').replace(/[−–—]/g, '-');
+  if (!cleaned) return '';
+  return cleaned.split(/\s*\/\s*/).map(word =>
+    word.split(/\s+/).filter(Boolean).map(group => REVERSE[group] || '�').join('')
+  ).join(' ');
+}
+
+const $ = id => document.getElementById(id);
+const light = $('key-light');
+
+function refreshEncode() {
+  $('encode-output').textContent = encode($('encode-input').value) || '（电码会出现在这里）';
+}
+function refreshDecode() {
+  $('decode-output').textContent = decode($('decode-input').value) || '（译文会出现在这里）';
+}
+$('encode-input').addEventListener('input', refreshEncode);
+$('decode-input').addEventListener('input', refreshDecode);
+$('speed').addEventListener('input', () => {
+  $('speed-label').textContent = $('speed').value + ' WPM';
+});
+refreshEncode();
+refreshDecode();
+
+$('copy-btn').addEventListener('click', async () => {
+  const btn = $('copy-btn');
+  try {
+    await navigator.clipboard.writeText(encode($('encode-input').value));
+    btn.textContent = '已复制 ✓';
+  } catch {
+    btn.textContent = '复制失败，手动选吧';
+  }
+  setTimeout(() => { btn.textContent = '复制电码'; }, 1600);
+});
+
+/* ---------- 播放：WebAudio 滴答 + 信号灯 ---------- */
+let audioCtx = null;
+let playToken = 0;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function playCode(code, wpm) {
+  const ctx = ensureAudio();
+  const token = ++playToken;
+  const unit = 1200 / wpm; // 1 WPM = 每分钟 50 个单位
+  $('stop-btn').disabled = false;
+  for (const symbol of code) {
+    if (token !== playToken) break;
+    if (symbol === '.' || symbol === '-') {
+      const dur = symbol === '.' ? unit : unit * 3;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 660;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.008);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + dur / 1000 - 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur / 1000);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur / 1000 + 0.02);
+      light.classList.add('on');
+      await sleep(dur);
+      light.classList.remove('on');
+      await sleep(unit); // 符号间隔
+    } else if (symbol === '/') {
+      await sleep(unit * 4); // 补足单词间隔（连同前后空格约 7 单位）
+    } else if (symbol === ' ') {
+      await sleep(unit * 2); // 补足字母间隔（连同符号间隔共 3 单位）
+    }
+  }
+  light.classList.remove('on');
+  if (token === playToken) $('stop-btn').disabled = true;
+}
+function stopPlayback() {
+  playToken++;
+  light.classList.remove('on');
+  $('stop-btn').disabled = true;
+}
+$('play-btn').addEventListener('click', () => {
+  const code = encode($('encode-input').value).replace(/\?/g, '');
+  if (code.trim()) playCode(code, Number($('speed').value));
+});
+$('stop-btn').addEventListener('click', stopPlayback);
+
+/* ---------- 听辨练习 ---------- */
+const POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+let answer = null, answered = true, showCode = true;
+let correct = 0, total = 0, streak = 0;
+let best = Number(localStorage.getItem('morse-best-streak') || 0);
+
+function renderScore() {
+  $('score').innerHTML =
+    '答对 <b>' + correct + '</b> / ' + total +
+    ' · 连对 <b>' + streak + '</b> · 最佳连对 <b>' + best + '</b>';
+}
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function newQuestion() {
+  answer = POOL[Math.floor(Math.random() * POOL.length)];
+  answered = false;
+  $('practice-code').textContent = showCode ? MORSE[answer].split('').join(' ') : '？ ？ ？';
+  $('practice-msg').textContent = '听好了——这是哪个字符？';
+  $('replay').disabled = false;
+  const wrongs = shuffle([...POOL].filter(c => c !== answer)).slice(0, 3);
+  const options = shuffle([answer, ...wrongs]);
+  const box = $('choices');
+  box.innerHTML = '';
+  for (const option of options) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn choice';
+    btn.textContent = option;
+    btn.addEventListener('click', () => choose(btn, option));
+    box.appendChild(btn);
+  }
+  playCode(MORSE[answer], Number($('speed').value));
+}
+function choose(btn, option) {
+  if (answered) return;
+  answered = true;
+  total++;
+  if (option === answer) {
+    correct++; streak++;
+    if (streak > best) {
+      best = streak;
+      localStorage.setItem('morse-best-streak', String(best));
+    }
+    btn.classList.add('right');
+    $('practice-msg').textContent = '对了，就是 ' + answer + '（' + MORSE[answer] + '）。';
+  } else {
+    streak = 0;
+    btn.classList.add('wrong');
+    $('practice-msg').textContent = '差一点——是 ' + answer + '（' + MORSE[answer] + '），再听一次记住它。';
+    for (const b of $('choices').children) {
+      if (b.textContent === answer) b.classList.add('right');
+    }
+  }
+  $('practice-code').textContent = MORSE[answer].split('').join(' ');
+  renderScore();
+}
+$('new-question').addEventListener('click', newQuestion);
+$('replay').addEventListener('click', () => {
+  if (answer) playCode(MORSE[answer], Number($('speed').value));
+});
+$('toggle-code').addEventListener('click', () => {
+  showCode = !showCode;
+  $('toggle-code').textContent = showCode ? '隐藏电码' : '显示电码';
+  $('toggle-code').setAttribute('aria-pressed', String(showCode));
+  if (answer && !answered) {
+    $('practice-code').textContent = showCode ? MORSE[answer].split('').join(' ') : '？ ？ ？';
+  }
+});
+renderScore();
+</script>
+</body>
+</html>
