@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>连星成图 · 半夏</title>
+<meta name="description" content="在夜空里点下星星，连成一幅属于自己的星座，起名，存成图片。">
+<style>
+  :root{
+    --bg:#0b120e; --panel:rgba(20,32,25,.78); --line:rgba(148,210,170,.18);
+    --ink:#e8f2ea; --muted:#9db8a6; --accent:#8fe3b0; --pink:#f2a7c3;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:radial-gradient(1100px 650px at 80% -10%, #16301f 0%, var(--bg) 55%), var(--bg);
+    color:var(--ink); min-height:100vh;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+    line-height:1.7; overflow-x:hidden;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:0 20px 72px}
+  header{padding:64px 0 10px;text-align:center}
+  .moon{
+    width:54px;height:54px;margin:0 auto 22px;border-radius:50%;
+    box-shadow:12px 6px 0 0 #e9f5ec;transform:rotate(-24deg);opacity:.92;
+  }
+  h1{font-size:46px;letter-spacing:.12em;line-height:1.2}
+  h1 .pink{color:var(--pink)}
+  .sub{color:var(--muted);margin-top:12px}
+  .back{display:inline-block;margin-top:18px;color:var(--accent);text-decoration:none;font-size:14px}
+  .back:hover{text-decoration:underline}
+  section{margin-top:40px}
+  .sec-head{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .sec-head .no{font-size:12px;color:var(--accent);letter-spacing:.3em}
+  .sec-head h2{font-size:23px;letter-spacing:.08em}
+  .sec-head .rule{flex:1;height:1px;background:var(--line)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .sky-frame{
+    border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    background:linear-gradient(180deg,#07130d 0%,#0b1d13 70%,#10241a 100%);
+  }
+  canvas#sky{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+  .btn{
+    padding:9px 20px;border-radius:999px;border:1px solid var(--line);cursor:pointer;
+    background:rgba(255,255,255,.03);color:var(--ink);font:inherit;font-size:14px;transition:.2s;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.solid{background:var(--accent);color:#0b120e;border-color:var(--accent);font-weight:600}
+  .btn.solid:hover{color:#0b120e;opacity:.88}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn[aria-pressed="true"]{border-color:var(--pink);color:var(--pink)}
+  label{font-size:14px;color:var(--muted)}
+  input[type="text"]{
+    flex:1;min-width:180px;padding:10px 14px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--ink);font:inherit;
+  }
+  input[type="text"]:focus{outline:2px solid rgba(143,227,176,.5);outline-offset:1px}
+  .caption{
+    margin-top:18px;text-align:center;font-size:17px;letter-spacing:.06em;min-height:30px;
+  }
+  .caption .name{color:var(--pink);font-weight:600}
+  .stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:14px}
+  .stats b{color:var(--accent);font-weight:600}
+  .hint{color:var(--muted);font-size:13px;margin-top:12px}
+  #status{min-height:24px;color:var(--pink);font-size:14px;margin-top:10px}
+  footer{margin-top:64px;text-align:center;color:var(--muted);font-size:13px;letter-spacing:.08em}
+  @media (max-width:560px){
+    h1{font-size:36px}
+    header{padding-top:48px}
+    .card{padding:18px}
+    .btn{padding:8px 16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="moon" aria-hidden="true"></div>
+    <h1>连星<span class="pink">成图</span></h1>
+    <p class="sub">今夜的星空没有预设的形状。在任意地方点一下，放下一颗星。</p>
+    <a class="back" href="./index.html">← 回到半夏的主页</a>
+  </header>
+
+  <section>
+    <div class="sec-head"><span class="no">01</span><h2>你的夜空</h2><div class="rule"></div></div>
+    <div class="card">
+      <div class="sky-frame">
+        <canvas id="sky" width="1200" height="760" role="img"
+          aria-label="一片夜空画布。点击或轻触任意位置放下一颗星，星星会按顺序连成星座。"></canvas>
+      </div>
+      <p class="caption" id="caption"></p>
+      <div class="stats">
+        <span>星星 <b id="stat-count">0</b> 颗</span>
+        <span>连线总长 <b id="stat-length">0</b> 光年（假装的）</span>
+        <span>许愿流星 <b id="stat-wishes">0</b> 次</span>
+      </div>
+      <div class="row">
+        <label for="name-input">给它起个名字</label>
+        <input type="text" id="name-input" maxlength="16" placeholder="比如：晚归座">
+      </div>
+      <div class="row">
+        <button class="btn solid" id="random-btn" type="button">随机一幅</button>
+        <button class="btn" id="wish-btn" type="button">放一颗流星许愿</button>
+        <button class="btn" id="close-btn" type="button" aria-pressed="false">首尾相连</button>
+        <button class="btn" id="undo-btn" type="button">撤销一颗</button>
+        <button class="btn" id="clear-btn" type="button">清空夜空</button>
+        <button class="btn" id="save-btn" type="button">存成图片</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="hint">小提示：按住一颗已有的星可以拖动它；键盘 Ctrl+Z 也能撤销。你的星座会自动记在这台设备的浏览器里，下次打开还在。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="no">02</span><h2>照着真星座描一描</h2><div class="rule"></div></div>
+    <div class="card">
+      <p style="color:#cfdfd2">不想从零开始的话，可以先把这几个熟悉的形状放上夜空，再拖动、添星，改成你自己的版本。形状只是示意，不是真实星图的比例。</p>
+      <div class="row">
+        <button class="btn" type="button" data-preset="dipper">北斗七星</button>
+        <button class="btn" type="button" data-preset="cassiopeia">仙后座的 W</button>
+        <button class="btn" type="button" data-preset="orion">猎户座</button>
+        <button class="btn" type="button" data-preset="southern">南十字座</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>半夏 · Banxia8023</p>
+    <p>星星不会说话，但连起来就像有话要说。</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const nameInput = document.getElementById('name-input');
+  const caption = document.getElementById('caption');
+  const status = document.getElementById('status');
+  const statCount = document.getElementById('stat-count');
+  const statLength = document.getElementById('stat-length');
+  const statWishes = document.getElementById('stat-wishes');
+  const closeBtn = document.getElementById('close-btn');
+  const undoBtn = document.getElementById('undo-btn');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const PRESETS = {
+    dipper:     { name: '北斗七星', pts: [[.18,.30],[.30,.26],[.42,.30],[.52,.38],[.62,.34],[.74,.40],[.86,.30]] },
+    cassiopeia: { name: '仙后座',   pts: [[.16,.34],[.33,.58],[.50,.38],[.67,.60],[.84,.32]] },
+    orion:      { name: '猎户座',   pts: [[.34,.20],[.66,.18],[.44,.46],[.52,.50],[.60,.54],[.36,.80],[.68,.78]] },
+    southern:   { name: '南十字座', pts: [[.50,.16],[.50,.46],[.50,.78],[.30,.48],[.70,.44]] }
+  };
+  const RANDOM_NAMES = ['晚归座','小夜灯座','半夏座','纸飞机座','热牛奶座','慢慢来座','信号座','萤火虫座','冬眠座','回信座'];
+  const STORAGE_KEY = 'banxia-constellation-v1';
+
+  // 背景小星：固定种子生成，刷新页面也不会乱跳
+  const bgStars = [];
+  let seed = 20261227;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let i = 0; i < 220; i++) {
+    bgStars.push({ x: rand(), y: rand() * 0.92, r: 0.6 + rand() * 1.5, p: rand() * Math.PI * 2, s: 0.4 + rand() * 1.2 });
+  }
+
+  let stars = [];        // {x,y} 归一化坐标 0..1
+  let closed = false;
+  let wishes = 0;
+  let meteor = null;     // {t0} 流星动画
+  let dragIndex = -1;
+  let dragMoved = false;
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        stars, closed, wishes, name: nameInput.value
+      }));
+    } catch (e) { /* 隐私模式下存不了就算了 */ }
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data.stars)) return false;
+      stars = data.stars.filter(p => p && isFinite(p.x) && isFinite(p.y))
+        .map(p => ({ x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) }));
+      closed = !!data.closed;
+      wishes = Number(data.wishes) || 0;
+      if (typeof data.name === 'string') nameInput.value = data.name.slice(0, 16);
+      return stars.length > 0;
+    } catch (e) { return false; }
+  }
+
+  function totalLength() {
+    let len = 0;
+    for (let i = 1; i < stars.length; i++) {
+      len += Math.hypot(stars[i].x - stars[i-1].x, (stars[i].y - stars[i-1].y) * H / W);
+    }
+    if (closed && stars.length > 2) {
+      len += Math.hypot(stars[0].x - stars[stars.length-1].x,
+                        (stars[0].y - stars[stars.length-1].y) * H / W);
+    }
+    return len;
+  }
+
+  function refreshMeta() {
+    statCount.textContent = String(stars.length);
+    statLength.textContent = (totalLength() * 42).toFixed(1);
+    statWishes.textContent = String(wishes);
+    closeBtn.setAttribute('aria-pressed', String(closed));
+    undoBtn.disabled = stars.length === 0;
+    const name = nameInput.value.trim();
+    if (stars.length === 0) {
+      caption.textContent = '夜空还空着，等第一颗星。';
+    } else if (name) {
+      caption.innerHTML = '「<span class="name"></span>」——由 ' + stars.length + ' 颗星连成，今夜限定。';
+      caption.querySelector('.name').textContent = name;
+    } else {
+      caption.textContent = '已经连起 ' + stars.length + ' 颗星，还差一个名字。';
+    }
+    canvas.setAttribute('aria-label',
+      '一片夜空画布，上面有 ' + stars.length + ' 颗连成星座的星。点击任意位置再放一颗。');
+  }
+
+  function drawStarShape(c, x, y, r, color) {
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const ang = i * Math.PI / 4;
+      const rad = i % 2 === 0 ? r : r * 0.38;
+      const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  function drawScene(c, w, h, t) {
+    const grad = c.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#07130d');
+    grad.addColorStop(0.7, '#0b1d13');
+    grad.addColorStop(1, '#12281b');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, w, h);
+
+    // 远山剪影
+    c.fillStyle = 'rgba(4,10,7,.85)';
+    c.beginPath();
+    c.moveTo(0, h);
+    const ridge = [[0,.93],[.14,.885],[.30,.925],[.46,.87],[.62,.92],[.78,.885],[.90,.925],[1,.895]];
+    ridge.forEach(([x, y]) => c.lineTo(x * w, y * h));
+    c.lineTo(w, h);
+    c.closePath();
+    c.fill();
+
+    // 背景星
+    for (const s of bgStars) {
+      const tw = reducedMotion ? 0.75 : 0.55 + 0.45 * Math.sin(t * 0.001 * s.s + s.p);
+      c.globalAlpha = 0.25 + 0.65 * tw;
+      c.fillStyle = '#dff3e4';
+      c.beginPath();
+      c.arc(s.x * w, s.y * h, s.r * (w / W) * 1.6, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+
+    // 星座连线
+    if (stars.length > 1) {
+      c.strokeStyle = 'rgba(143,227,176,.65)';
+      c.lineWidth = Math.max(1.4, w / W * 2);
+      c.setLineDash([7, 6]);
+      c.beginPath();
+      stars.forEach((p, i) => {
+        if (i === 0) c.moveTo(p.x * w, p.y * h); else c.lineTo(p.x * w, p.y * h);
+      });
+      if (closed && stars.length > 2) c.closePath();
+      c.stroke();
+      c.setLineDash([]);
+    }
+
+    // 星座的星
+    stars.forEach((p, i) => {
+      const x = p.x * w, y = p.y * h;
+      const pulse = reducedMotion ? 1 : 1 + 0.12 * Math.sin(t * 0.002 + i * 1.3);
+      const glow = c.createRadialGradient(x, y, 0, x, y, 26 * (w / W));
+      glow.addColorStop(0, 'rgba(255,217,232,.55)');
+      glow.addColorStop(1, 'rgba(255,217,232,0)');
+      c.fillStyle = glow;
+      c.beginPath();
+      c.arc(x, y, 26 * (w / W), 0, Math.PI * 2);
+      c.fill();
+      drawStarShape(c, x, y, 11 * (w / W) * pulse, i === stars.length - 1 ? '#ffd9e8' : '#eafff1');
+    });
+
+    // 流星
+    if (meteor) {
+      const k = (t - meteor.t0) / 1100;
+      if (k >= 0 && k <= 1) {
+        const x = (0.82 - 0.55 * k) * w;
+        const y = (0.10 + 0.34 * k) * h;
+        const tail = 0.16 * w;
+        const mg = c.createLinearGradient(x, y, x + tail, y - tail * 0.62);
+        mg.addColorStop(0, 'rgba(255,255,255,.95)');
+        mg.addColorStop(1, 'rgba(255,255,255,0)');
+        c.strokeStyle = mg;
+        c.lineWidth = Math.max(2, w / W * 3);
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + tail, y - tail * 0.62);
+        c.stroke();
+        drawStarShape(c, x, y, 9 * (w / W), '#ffffff');
+      }
+    }
+  }
+
+  let rafId = null;
+  function frame(t) {
+    drawScene(ctx, W, H, t);
+    if (meteor && t - meteor.t0 > 1150) meteor = null;
+    rafId = requestAnimationFrame(frame);
+  }
+  function startLoop() {
+    if (rafId === null) rafId = requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    else if (!document.hidden) startLoop();
+  });
+
+  function setStatus(msg) { status.textContent = msg; }
+  function update(msg) {
+    refreshMeta();
+    save();
+    if (msg) setStatus(msg);
+  }
+
+  function eventPoint(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
+    };
+  }
+  function nearestStar(p) {
+    let best = -1, bestDist = 0.045;
+    stars.forEach((s, i) => {
+      const d = Math.hypot(s.x - p.x, (s.y - p.y) * H / W);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    return best;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    const p = eventPoint(e);
+    const near = nearestStar(p);
+    if (near >= 0) {
+      dragIndex = near;
+      dragMoved = false;
+      canvas.setPointerCapture(e.pointerId);
+    } else {
+      if (stars.length >= 60) { setStatus('这片夜空已经很热闹了，先给它起个名字吧。'); return; }
+      stars.push(p);
+      update(stars.length === 1 ? '第一颗星放好了。再点几下，连成形状。' : '');
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (dragIndex < 0) return;
+    const p = eventPoint(e);
+    if (Math.hypot(p.x - stars[dragIndex].x, p.y - stars[dragIndex].y) > 0.002) dragMoved = true;
+    stars[dragIndex] = p;
+    refreshMeta();
+  });
+  const endDrag = () => {
+    if (dragIndex >= 0 && dragMoved) update('星星挪了个位置，形状也跟着变了。');
+    dragIndex = -1;
+    dragMoved = false;
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  document.getElementById('random-btn').addEventListener('click', () => {
+    const n = 6 + Math.floor(Math.random() * 6);
+    stars = [];
+    let x = 0.12 + Math.random() * 0.15;
+    let y = 0.25 + Math.random() * 0.45;
+    let ang = (Math.random() - 0.5) * 1.2;
+    for (let i = 0; i < n; i++) {
+      stars.push({ x: Math.min(0.94, Math.max(0.06, x)), y: Math.min(0.84, Math.max(0.10, y)) });
+      ang += (Math.random() - 0.5) * 1.9;
+      const step = 0.10 + Math.random() * 0.09;
+      x += Math.cos(ang) * step;
+      y += Math.sin(ang) * step * 0.8;
+      if (x > 0.9 || x < 0.08) ang = Math.PI - ang;
+      if (y > 0.82 || y < 0.12) ang = -ang;
+      x = Math.min(0.94, Math.max(0.06, x));
+      y = Math.min(0.84, Math.max(0.10, y));
+    }
+    closed = Math.random() < 0.35;
+    nameInput.value = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+    update('随机连了一幅。不喜欢就再掷一次，或者拖动星星改一改。');
+  });
+
+  document.getElementById('wish-btn').addEventListener('click', () => {
+    wishes += 1;
+    meteor = { t0: performance.now() };
+    update('流星划过去了。愿望说完了吗？我什么都没听见。');
+  });
+
+  closeBtn.addEventListener('click', () => {
+    if (stars.length < 3) { setStatus('至少要有三颗星，才能首尾相连。'); return; }
+    closed = !closed;
+    update(closed ? '首尾连上了，像一个闭环。' : '打开了，还是折线顺眼。');
+  });
+
+  function undo() {
+    if (!stars.length) return;
+    stars.pop();
+    if (stars.length < 3) closed = false;
+    update('撤掉了一颗星。');
+  }
+  undoBtn.addEventListener('click', undo);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' &&
+        document.activeElement !== nameInput) {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    if (!stars.length) { setStatus('夜空本来就是空的。'); return; }
+    stars = [];
+    closed = false;
+    update('清空了。今晚重新开始。');
+  });
+
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const preset = PRESETS[btn.getAttribute('data-preset')];
+      if (!preset) return;
+      stars = preset.pts.map(([x, y]) => ({ x, y }));
+      closed = false;
+      nameInput.value = preset.name;
+      update('「' + preset.name + '」放上夜空了。拖动星星，或者再添几颗，把它改成你的。');
+    });
+  });
+
+  nameInput.addEventListener('input', () => { refreshMeta(); save(); });
+
+  document.getElementById('save-btn').addEventListener('click', () => {
+    const out = document.createElement('canvas');
+    out.width = 1200; out.height = 880;
+    const c = out.getContext('2d');
+    drawScene(c, 1200, 760, performance.now());
+    c.fillStyle = '#0b120e';
+    c.fillRect(0, 760, 1200, 120);
+    c.fillStyle = '#f2a7c3';
+    c.font = '600 40px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center';
+    const name = nameInput.value.trim() || '无名星座';
+    c.fillText('「' + name + '」', 600, 822);
+    c.fillStyle = '#9db8a6';
+    c.font = '24px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.fillText(stars.length + ' 颗星 · 连星成图 · 半夏', 600, 858);
+    const a = document.createElement('a');
+    a.download = name + '.png';
+    a.href = out.toDataURL('image/png');
+    a.click();
+    setStatus('图片存好了。');
+  });
+
+  const restored = load();
+  refreshMeta();
+  if (restored) setStatus('上次的星座还在，我给你留着了。');
+  startLoop();
+})();
+</script>
+</body>
+</html>
